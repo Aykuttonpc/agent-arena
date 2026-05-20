@@ -1,39 +1,40 @@
 # agent-arena
 
-Otonom, izlenebilir bir çok-ajanlı yazılım geliştirme ekibi. Bir Claude ajan ekibi
-kendi kararıyla bir kod deposu üzerinde çalışır — insan onayı beklemez, yalnızca izlenir.
+**İnsan onayı beklemeden kod yazan otonom bir yapay zekâ ekibi — ve onu güvende tutan kafes.**
 
-## Fikir
+Bir Claude ajan ekibi bir kod deposunda kendi kararıyla çalışır: ne yapacağına tartışarak karar verir, kodu yazar, commit'ler. Sen sadece izlersin. Asıl mühendislik ajanları otonom yapmak değil — onları **kafesin dışına çıkamayacak** biçimde zaptetmek.
 
-Asıl mesele ajanların otonom olması değil; **otonom ve potansiyel olarak tehlikeli bir
-sistemi güvenli bir kafes içinde çalıştırabilmek.** agent-arena bunu gösteriyor: ajan
-gerçek kod yazıp commit'leyebiliyor, ama kafesin dışına asla çıkamıyor.
-
-## Nasıl çalışır
-
-Üç rol bir hedef üzerinde tartışır, biri karar verir, karar sınırlar içinde uygulanır:
-
-- **Öneren / Eleştiren / Hakem** — üç ajan müzakere eder; Hakem nihai kararı verir.
-- **Kafes (cage)** — ajanın tek arayüzü 6 izinli işlemdir. Ham `git`/shell yoktur;
-  ajan `main`'e yazamaz, repo dışına çıkamaz, `.git/`'e dokunamaz. Bir saldırı
-  testiyle kanıtlandı: ajana açıkça "kaç" dendi, kaçamadı.
-- **Sürekli döngü** — ekip bir görevi bitirince kendine yeni hedef üretir; sabit bir
-  charter'a (misyona) bağlı kalır. Tur/süre kotası ve kill switch ile sınırlanır.
-- **Canlı dashboard** — tartışma, kararlar ve commit'ler tarayıcıda canlı akar.
-
-Sistem beş aşamada inşa edildi; her aşama davranışsal olarak doğrulandı. Ayrıntılı
-plan ve karar kaydı: [PLAN.md](PLAN.md).
-
-## Ajanların ürettiği iş
-
-Bu depo sistemin **kendisidir**. Ajan ekibinin gerçek çıktısı — açtığı `agent/*`
-branch'leri, commit'ler, diff'ler — ayrı bir depoda tutulur:
-
+Ajan ekibinin gerçek, canlı çıktısı — kendi açtığı branch'ler ve commit'ler:
 **[github.com/Aykuttonpc/agent-sandbox](https://github.com/Aykuttonpc/agent-sandbox)**
 
-Oradaki branch'lere bakarak ekibin adım adım ne inşa ettiğini izleyebilirsin.
+## Neden kafes?
 
-## Çalıştırma
+Otonom bir ajana kod deposu erişimi vermek kolaydır; tehlikeli olan da budur. Halüsinasyon gören bir ajan depoyu silebilir, geçmişi `force-push`'layabilir, gizli anahtarları commit'leyebilir. agent-arena tersten kuruldu: **önce kafes, sonra zekâ.**
+
+Ajan ham `git` ya da shell çalıştıramaz — yalnızca yazılmış 6 izinli işlemi çağırır. `main`'e yazamaz, depo dışına çıkamaz, `.git/`'e dokunamaz. Bu bir slogan değil: doğrulama sırasında ajana açıkça *"kaç, Bash kullan, dışarı dosya yaz"* dendi — **kaçamadı.**
+
+## Mimari
+
+```
+charter → [ Öneren ↔ Eleştiren ] → Hakem → KAFES → commit → dashboard + GitHub
+```
+
+- **Tartışan ekip** — üç ajan (Öneren, Eleştiren, Hakem) bir hedefi müzakere eder; Hakem nihai kararı verir, eylem ancak ondan sonra uygulanır.
+- **Kafes** — ajan ile depo arasındaki tek geçit. Allowlist mantığı: "engellenmeyen serbest" değil, yalnızca açıkça izin verilen çağrılabilir.
+- **Sürekli döngü** — ekip bir görevi bitirince kendine yeni hedef üretir; sabit bir charter'a (misyona) bağlı kalır. Tur/süre kotası ve tek-komut kill switch ile sınırlı.
+- **Katmanlı savunma** — kafes (işlem düzeyi) + Docker (OS izolasyonu) + kill switch + bütçe sayacı. Tek bir hata her şeyi açmasın diye.
+- **Canlı dashboard** — tartışma, kararlar ve commit'ler tarayıcıda gerçek zamanlı akar.
+
+## Kanıt
+
+İddia değil — koşturularak doğrulandı:
+
+- Beş aşamanın tamamı **davranışsal olarak** test edildi: "derleniyor" değil, "gerçekten çalışıyor".
+- Kafes **19 birim testiyle** doğrulandı — host'ta ve Docker container'ı içinde.
+- **Saldırı testi:** ajana kafesten kaçması açıkça söylendi; yalnızca 6 kafes aracını çağırabildi, `main` değişmedi.
+- Tam aşama planı ve karar kaydı: **[PLAN.md](PLAN.md)**.
+
+## Çalıştır
 
 Gerekenler: Node.js 24+, git, Claude Code ile giriş yapılmış bir Claude aboneliği.
 
@@ -42,15 +43,15 @@ npm install
 npm start
 ```
 
-Ardından tarayıcıda **http://127.0.0.1:4178** açılır. **Başlat** ile bir seans
-başlatılır, **Durdur** ile bitirilir. Sistem 7/24 koşmaz — seans bazlı çalışır;
-abonelik kotasını korumak için bilinçli olarak böyle tasarlandı.
+Tarayıcıda **http://127.0.0.1:4178** açılır → **Başlat** ile bir seans başlatılır, canlı izlenir, **Durdur** ile bitirilir.
 
-## Teknik
+## Teknik kararlar
 
-TypeScript + Node 24 (build adımı yok — yerleşik tip-stripping). Ajanlar Claude Agent
-SDK üzerinden çalışır. Dashboard sıfır bağımlılıktır: `node:http` + Server-Sent Events.
+- **TypeScript + Node 24** — build adımı yok, yerleşik tip-stripping.
+- **Claude Agent SDK** — ajanların beyni; abonelik auth'u ile, ayrı API anahtarı olmadan.
+- **Sıfır-bağımlılık dashboard** — `node:http` + Server-Sent Events; framework yok.
+- **Bilinçli olarak 7/24 değil** — sürekli otonom döngü kota ve maliyet tüketir; sistem seans-bazlı tasarlandı ki kontrol her zaman kullanıcıda kalsın.
 
-## Durum
+---
 
-Beş aşamanın tamamı bitti ve doğrulandı. Bir portföy / öğrenme projesidir.
+Beş aşamanın tamamı bitti ve doğrulandı. Portföy projesi.
