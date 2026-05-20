@@ -1,8 +1,9 @@
 import { join } from "node:path";
+import { runGit } from "../cage/git.ts";
 import { createSessionGuard } from "../cage/session-guard.ts";
 import { CHARTER } from "./charter.ts";
 import { runDebate } from "./debate.ts";
-import { createEventLog } from "./event-log.ts";
+import { createEventLog, type EventLog } from "./event-log.ts";
 
 const DEFAULT_MAX_ITERATIONS = 3;
 const DEFAULT_MAX_DURATION_MS = 15 * 60 * 1000;
@@ -31,6 +32,38 @@ export interface LoopResult {
   stopReason: string;
   totalCostUsd: number;
   logPath: string;
+}
+
+// Biten gorevin agent/* branch'ini main'e birlestirir, sonra her seyi remote'a push
+// eder. Merge'i loop (guvenilir kod) yapar, ajan degil. origin yoksa push atlanir;
+// bir adim basarisiz olursa loop cokmez, olay log'lanir.
+async function publishIteration(repoRoot: string, log: EventLog): Promise<void> {
+  try {
+    const branch = (await runGit(repoRoot, ["branch", "--show-current"])).trim();
+    if (branch.startsWith("agent/")) {
+      await runGit(repoRoot, ["switch", "main"]);
+      await runGit(repoRoot, ["merge", "--ff-only", branch]);
+      await log.write("merged", { branch });
+    }
+  } catch (err) {
+    await log.write("merge_failed", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  try {
+    await runGit(repoRoot, ["remote", "get-url", "origin"]);
+  } catch {
+    return;
+  }
+  try {
+    await runGit(repoRoot, ["push", "origin", "--all"]);
+    await log.write("pushed", {});
+  } catch (err) {
+    await log.write("push_failed", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 // Asama 2 debate'ini donguye sarar. Her tur once session-guard kontrol edilir;
@@ -80,6 +113,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
         costUsd: debate.totalCostUsd,
       });
       await log.write("iteration_end", { iteration: iterationCount, applied: debate.applied });
+      await publishIteration(options.repoRoot, log);
     }
   } finally {
     guard.dispose();
