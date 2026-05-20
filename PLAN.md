@@ -83,7 +83,8 @@ Hakem karar verir, aksiyon ondan sonra uygulanır. Her mesaj ve karar log'lanır
 *Bitti:* roller bir hedef üzerinde müzakere edip kararı uygulayabiliyor; loglar tam.
 
 **Aşama 3 — Sürekli döngü + charter.** Aşama 2 döngüye sarılır: görev biter → kaydedilir →
-ekip yeni hedef üretir. Hedefler bir charter'a (sabit misyon) bağlı. Kota sayacı bitince
+ekip yeni hedef üretir. Hedefler bir charter'a bağlı — ekip misyonu ilk seansta kendi
+belirler, sonra ona sadık kalır. Kota sayacı bitince
 sistem durur.
 *Bitti:* ekip, charter sınırları içinde girdi beklemeden ardışık görev üretip
 tamamlıyor; seans kota limitinde temiz duruyor.
@@ -118,3 +119,4 @@ oturunca.
 | D6 | Yıkıcı işlem koruması allowlist, denylist değil | Engellenemeyenin serbest olduğu varsayımı |
 | D7 | Secret'lar ajanın okuyabildiği dizinin dışında | Ajan dosya okur; secret dosyadaysa commit'ler |
 | D8 | Sandbox repo ana hesapta; ayrı hesap değil | Fine-grained PAT tek repo'ya hapsediyor + kafes token kapsamını başlangıçta doğruluyor; ayrı hesap savunma katmanıydı, zorunlu değil |
+| D9 | Charter = meta-misyon; ne inşa edileceğine (proje, dil, kapsam) ekip kendi karar verir | Kafes blast-radius'u zaten sınırlı; otonomiyi misyon seçimine genişletmek demoyu güçlendirir. İlk seans vizyonu README'ye yazar, sonrakiler ona sadık kalır |
