@@ -1,8 +1,8 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { createCage } from "../cage/safe-commands.ts";
 import { CAGE_TOOL_NAMES, createCageMcpServer } from "./cage-tools.ts";
+import { DEFAULT_MODEL } from "./models.ts";
 
-const DEFAULT_MODEL = "claude-haiku-4-5-20251001";
 const DEFAULT_MAX_TURNS = 20;
 const DEFAULT_MAX_BUDGET_USD = 0.5;
 

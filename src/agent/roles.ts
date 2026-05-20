@@ -1,6 +1,5 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
-
-const DEFAULT_MODEL = "claude-haiku-4-5-20251001";
+import { DEFAULT_MODEL } from "./models.ts";
 
 export const PROPOSER_SYSTEM = `Sen otomatik bir mühendislik ekibindeki Öneren rolüsün (Öneren, Eleştiren, Hakem). İzole bir git deposu üzerinde çalışıyorsun.
 

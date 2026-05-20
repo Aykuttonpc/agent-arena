@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { runLoop } from "../agent/loop.ts";
+import { resolveModel } from "../agent/models.ts";
 
 const NL = String.fromCharCode(10);
 const DEFAULT_PORT = 4178;
@@ -80,7 +81,7 @@ function sendJson(res: ServerResponse, status: number, payload: object): void {
 }
 
 // Loop'u arka planda baslatir (await edilmez); bitince state.active sifirlanir.
-function startLoop(ctx: RequestContext): void {
+function startLoop(ctx: RequestContext, model: string): void {
   ctx.state.active = true;
   const killSwitch = join(ctx.logsDir, "STOP");
   const clear = (): void => {
@@ -92,40 +93,43 @@ function startLoop(ctx: RequestContext): void {
         repoRoot: ctx.sandboxRepo,
         killSwitchPath: killSwitch,
         logDir: ctx.logsDir,
+        model,
       }),
     )
     .then(clear, clear);
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse, ctx: RequestContext): Promise<void> {
-  const url = req.url ?? "/";
+  const requestUrl = new URL(req.url ?? "/", "http://localhost");
+  const path = requestUrl.pathname;
   const method = req.method ?? "GET";
 
-  if (method === "GET" && (url === "/" || url === "/index.html")) {
+  if (method === "GET" && (path === "/" || path === "/index.html")) {
     const html = await readFile(join(HERE, "index.html"), "utf8");
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(html);
     return;
   }
-  if (method === "GET" && url === "/events") {
+  if (method === "GET" && path === "/events") {
     await streamEvents(ctx.logsDir, res);
     return;
   }
-  if (method === "GET" && url === "/status") {
+  if (method === "GET" && path === "/status") {
     sendJson(res, 200, { running: ctx.state.active });
     return;
   }
-  if (method === "POST" && url === "/start") {
+  if (method === "POST" && path === "/start") {
     req.resume();
     if (ctx.state.active) {
       sendJson(res, 200, { running: true, already: true });
       return;
     }
-    startLoop(ctx);
-    sendJson(res, 200, { running: true });
+    const model = resolveModel(requestUrl.searchParams.get("model") ?? undefined);
+    startLoop(ctx, model);
+    sendJson(res, 200, { running: true, model });
     return;
   }
-  if (method === "POST" && url === "/stop") {
+  if (method === "POST" && path === "/stop") {
     req.resume();
     await writeFile(join(ctx.logsDir, "STOP"), "stop", "utf8");
     sendJson(res, 200, { stopping: true });

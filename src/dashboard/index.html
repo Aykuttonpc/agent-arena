@@ -21,6 +21,11 @@
   #startBtn { background: #1f3a2a; border-color: #356b49; color: #6ee29c; }
   #stopBtn { background: #3a1f24; border-color: #6b3540; color: #ee8a8a; }
   .controls button:disabled { opacity: 0.35; cursor: default; }
+  .controls select {
+    font: inherit; font-size: 13px; padding: 7px 10px; color: #e6e6ef;
+    border: 1px solid #2e2e44; border-radius: 6px; background: #262638; cursor: pointer;
+  }
+  .controls select:disabled { opacity: 0.35; cursor: default; }
   .stats { display: flex; gap: 16px; font-size: 13px; color: #9a9ab0; }
   #status { color: #6c8cff; }
   main { max-width: 860px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
@@ -49,6 +54,11 @@
 <header>
   <h1>agent-<span>arena</span></h1>
   <div class="controls">
+    <select id="modelSelect" title="Model seç">
+      <option value="haiku">Haiku — hızlı, kota-dostu</option>
+      <option value="sonnet">Sonnet — dengeli</option>
+      <option value="opus">Opus — en güçlü, kota yoğun</option>
+    </select>
     <button id="startBtn">Başlat</button>
     <button id="stopBtn">Durdur</button>
   </div>
@@ -66,6 +76,7 @@
   const costEl = document.getElementById("cost");
   const startBtn = document.getElementById("startBtn");
   const stopBtn = document.getElementById("stopBtn");
+  const modelSelect = document.getElementById("modelSelect");
 
   function card(cls, label, body) {
     const el = document.createElement("div");
@@ -89,12 +100,14 @@
   function setRunning(running) {
     startBtn.disabled = running;
     stopBtn.disabled = !running;
+    modelSelect.disabled = running;
   }
 
   function render(ev) {
     if (ev.type === "loop_start") {
       feed.innerHTML = "";
-      card("banner", "Oturum başladı", "Charter: " + (ev.charter || ""));
+      costEl.textContent = "$0.0000";
+      card("banner", "Oturum başladı", "Model: " + (ev.model || "?") + String.fromCharCode(10) + "Charter: " + (ev.charter || ""));
       statusEl.textContent = "çalışıyor";
       setRunning(true);
     } else if (ev.type === "iteration_start") {
@@ -107,6 +120,8 @@
       card("decision", "Hakem kararı", ev.text || "");
     } else if (ev.type === "apply_result") {
       card("apply", "Uygulama: " + (ev.outcome || ""), ev.finalText || ev.reason || "");
+    } else if (ev.type === "iteration_end") {
+      if (ev.totalCostUsd !== undefined) { costEl.textContent = "$" + num(ev.totalCostUsd); }
     } else if (ev.type === "loop_end") {
       card("banner", "Oturum bitti",
         "Durdurma: " + (ev.stopReason || "") + "   ·   " + (ev.iterations || 0)
@@ -119,10 +134,12 @@
 
   startBtn.onclick = function () {
     startBtn.disabled = true;
+    modelSelect.disabled = true;
     statusEl.textContent = "başlatılıyor...";
-    fetch("/start", { method: "POST" }).catch(function () {
+    fetch("/start?model=" + encodeURIComponent(modelSelect.value), { method: "POST" }).catch(function () {
       statusEl.textContent = "başlatma hatası";
       startBtn.disabled = false;
+      modelSelect.disabled = false;
     });
   };
 

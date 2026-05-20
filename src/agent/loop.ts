@@ -2,17 +2,20 @@ import { join } from "node:path";
 import { runGit } from "../cage/git.ts";
 import { createSessionGuard } from "../cage/session-guard.ts";
 import { CHARTER } from "./charter.ts";
+import { DEFAULT_MODEL } from "./models.ts";
 import { runDebate } from "./debate.ts";
 import { createEventLog, type EventLog } from "./event-log.ts";
 
-const DEFAULT_MAX_ITERATIONS = 3;
-const DEFAULT_MAX_DURATION_MS = 15 * 60 * 1000;
+// Varsayilan: sinirsiz — dongu yalnizca kill switch (Durdur) ile durur.
+const DEFAULT_MAX_ITERATIONS = Number.POSITIVE_INFINITY;
+const DEFAULT_MAX_DURATION_MS = Number.POSITIVE_INFINITY;
 const DEFAULT_DEBATE_ROUNDS = 2;
 
 export interface LoopOptions {
   repoRoot: string;
   killSwitchPath: string;
   charter?: string;
+  model?: string;
   maxIterations?: number;
   maxDurationMs?: number;
   debateRounds?: number;
@@ -70,6 +73,7 @@ async function publishIteration(repoRoot: string, log: EventLog): Promise<void> 
 // tur kotasi/sure limiti dolunca ya da kill switch'te dongu temiz durur.
 export async function runLoop(options: LoopOptions): Promise<LoopResult> {
   const charter = options.charter ?? CHARTER;
+  const model = options.model ?? DEFAULT_MODEL;
   const debateRounds = options.debateRounds ?? DEFAULT_DEBATE_ROUNDS;
   const maxIterations = options.maxIterations ?? DEFAULT_MAX_ITERATIONS;
   const logDir = options.logDir ?? join(process.cwd(), "logs");
@@ -86,7 +90,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
   let stopReason = "unknown";
   let iterationCount = 0;
 
-  await log.write("loop_start", { charter, maxIterations });
+  await log.write("loop_start", { charter, model, maxIterations });
 
   try {
     for (;;) {
@@ -102,6 +106,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
         repoRoot: options.repoRoot,
         goal: charter,
         rounds: debateRounds,
+        model,
         log,
       });
       totalCostUsd += debate.totalCostUsd;
@@ -112,7 +117,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
         applyOutcome: debate.applyOutcome,
         costUsd: debate.totalCostUsd,
       });
-      await log.write("iteration_end", { iteration: iterationCount, applied: debate.applied });
+      await log.write("iteration_end", { iteration: iterationCount, applied: debate.applied, totalCostUsd });
       await publishIteration(options.repoRoot, log);
     }
   } finally {

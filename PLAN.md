@@ -120,3 +120,4 @@ oturunca.
 | D7 | Secret'lar ajanın okuyabildiği dizinin dışında | Ajan dosya okur; secret dosyadaysa commit'ler |
 | D8 | Sandbox repo ana hesapta; ayrı hesap değil | Fine-grained PAT tek repo'ya hapsediyor + kafes token kapsamını başlangıçta doğruluyor; ayrı hesap savunma katmanıydı, zorunlu değil |
 | D9 | Charter = meta-misyon; ne inşa edileceğine (proje, dil, kapsam) ekip kendi karar verir | Kafes blast-radius'u zaten sınırlı; otonomiyi misyon seçimine genişletmek demoyu güçlendirir. İlk seans vizyonu README'ye yazar, sonrakiler ona sadık kalır |
+| D10 | Döngüde varsayılan tur/süre limiti yok; yalnızca kill switch (Durdur) durdurur | İzlerken sınırsız çalışsın istendi; kafes patlama yarıçapını sınırlıyor, risk güvenlik değil kota. Maliyet panoda iterasyon başına canlı gösterilir ki kullanıcı ne zaman duracağına bilerek karar versin |

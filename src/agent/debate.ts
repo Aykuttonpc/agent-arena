@@ -12,6 +12,7 @@ const REPO_SUMMARY_COMMITS = 5;
 export interface DebateOptions {
   repoRoot: string;
   goal?: string;
+  model?: string;
   rounds?: number;
   logDir?: string;
   log?: EventLog;
@@ -68,7 +69,7 @@ export async function runDebate(options: DebateOptions): Promise<DebateResult> {
       section("REPOSITORY", summary),
       critique.length > 0 ? section("PREVIOUS CRITIQUE", critique) : "",
     ].filter((s) => s.length > 0).join(NL + NL);
-    const proposer = await runRole(PROPOSER_SYSTEM, proposerInput);
+    const proposer = await runRole(PROPOSER_SYSTEM, proposerInput, options.model);
     totalCostUsd += proposer.costUsd;
     transcript.push("Round " + round + " - PROPOSER:" + NL + proposer.text);
     await log.write("debate_message", { round, role: "proposer", text: proposer.text });
@@ -78,7 +79,7 @@ export async function runDebate(options: DebateOptions): Promise<DebateResult> {
       section("REPOSITORY", summary),
       section("PROPOSAL", proposer.text),
     ].join(NL + NL);
-    const critic = await runRole(CRITIC_SYSTEM, criticInput);
+    const critic = await runRole(CRITIC_SYSTEM, criticInput, options.model);
     totalCostUsd += critic.costUsd;
     critique = critic.text;
     transcript.push("Round " + round + " - CRITIC:" + NL + critic.text);
@@ -90,7 +91,7 @@ export async function runDebate(options: DebateOptions): Promise<DebateResult> {
     section("REPOSITORY", summary),
     section("DEBATE TRANSCRIPT", transcript.join(NL + NL)),
   ].join(NL + NL);
-  const arbiter = await runRole(ARBITER_SYSTEM, arbiterInput);
+  const arbiter = await runRole(ARBITER_SYSTEM, arbiterInput, options.model);
   totalCostUsd += arbiter.costUsd;
   const decision = arbiter.text.trim();
   await log.write("decision", { text: decision });
@@ -102,7 +103,7 @@ export async function runDebate(options: DebateOptions): Promise<DebateResult> {
   if (isDecision) {
     const colonIndex = decision.indexOf(":");
     const task = colonIndex >= 0 ? decision.slice(colonIndex + 1).trim() : decision;
-    const applyResult = await runSingleTurn({ repoRoot: options.repoRoot, task });
+    const applyResult = await runSingleTurn({ repoRoot: options.repoRoot, task, model: options.model });
     totalCostUsd += applyResult.costUsd;
     applied = true;
     applyOutcome = applyResult.outcome;

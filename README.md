@@ -21,7 +21,7 @@ charter → [ Öneren ↔ Eleştiren ] → Hakem → KAFES → commit → dashbo
 
 - **Tartışan ekip** — üç ajan (Öneren, Eleştiren, Hakem) bir hedefi müzakere eder; Hakem nihai kararı verir, eylem ancak ondan sonra uygulanır.
 - **Kafes** — ajan ile depo arasındaki tek geçit. Allowlist mantığı: "engellenmeyen serbest" değil, yalnızca açıkça izin verilen çağrılabilir.
-- **Sürekli döngü** — ekip ilk seansta ne inşa edeceğine kendi karar verir (proje, dil, kapsam serbest), sonra kendi yazdığı vizyona bağlı kalır; her görev bittiğinde sıradakini üretir. Tur/süre kotası ve tek-komut kill switch ile sınırlı.
+- **Sürekli döngü** — ekip ilk seansta ne inşa edeceğine kendi karar verir (proje, dil, kapsam serbest), sonra kendi yazdığı vizyona bağlı kalır; her görev bittiğinde sıradakini üretir. Sen **Durdur**'a basana dek sürer; toplam maliyet panoda canlı akar.
 - **Katmanlı savunma** — kafes (işlem düzeyi) + Docker (OS izolasyonu) + kill switch + bütçe sayacı. Tek bir hata her şeyi açmasın diye.
 - **Canlı dashboard** — tartışma, kararlar ve commit'ler tarayıcıda gerçek zamanlı akar.
 

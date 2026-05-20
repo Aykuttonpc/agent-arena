@@ -17,11 +17,11 @@ export interface SessionBudget {
 
 // Bir seansin kaynak siniri: tur sayisi + duvar saati. Limitlerden biri dolunca seans biter.
 export function createSessionBudget(maxTurns: number, maxDurationMs: number): SessionBudget {
-  if (!Number.isInteger(maxTurns) || maxTurns < 1) {
-    throw new RangeError(`maxTurns 1 veya uzeri bir tamsayi olmali, gelen: ${maxTurns}`);
+  if (maxTurns !== Number.POSITIVE_INFINITY && (!Number.isInteger(maxTurns) || maxTurns < 1)) {
+    throw new RangeError(`maxTurns 1+ tamsayi ya da Infinity (sinirsiz) olmali, gelen: ${maxTurns}`);
   }
-  if (!Number.isFinite(maxDurationMs) || maxDurationMs <= 0) {
-    throw new RangeError(`maxDurationMs pozitif olmali, gelen: ${maxDurationMs}`);
+  if (maxDurationMs !== Number.POSITIVE_INFINITY && (!Number.isFinite(maxDurationMs) || maxDurationMs <= 0)) {
+    throw new RangeError(`maxDurationMs pozitif sayi ya da Infinity (sinirsiz) olmali, gelen: ${maxDurationMs}`);
   }
 
   const startedAt = Date.now();
