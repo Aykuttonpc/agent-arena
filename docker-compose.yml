@@ -1,0 +1,20 @@
+services:
+  agent-arena:
+    build: .
+    image: agent-arena:0.1.0
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    mem_limit: 512m
+    cpus: 1.0
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ./sandbox:/sandbox
+      - ./control:/control:ro

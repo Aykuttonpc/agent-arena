@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-arena</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: ui-sans-serif, system-ui, sans-serif; background: #14141f; color: #e6e6ef; }
+  header {
+    position: sticky; top: 0; background: #1c1c2b; border-bottom: 1px solid #2e2e44;
+    padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header h1 span { color: #6c8cff; }
+  .controls { display: flex; gap: 8px; }
+  .controls button {
+    font: inherit; font-size: 13px; font-weight: 600; padding: 7px 16px;
+    border: 1px solid #2e2e44; border-radius: 6px; cursor: pointer; color: #e6e6ef; background: #262638;
+  }
+  #startBtn { background: #1f3a2a; border-color: #356b49; color: #6ee29c; }
+  #stopBtn { background: #3a1f24; border-color: #6b3540; color: #ee8a8a; }
+  .controls button:disabled { opacity: 0.35; cursor: default; }
+  .stats { display: flex; gap: 16px; font-size: 13px; color: #9a9ab0; }
+  #status { color: #6c8cff; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: #1c1c2b; border: 1px solid #2e2e44; border-left-width: 3px;
+    border-radius: 8px; padding: 12px 14px;
+  }
+  .card-label {
+    font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.04em; margin-bottom: 6px; color: #9a9ab0;
+  }
+  .card-body { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+  .proposer { border-left-color: #6c8cff; }
+  .proposer .card-label { color: #8ba3ff; }
+  .critic { border-left-color: #e0a44a; }
+  .critic .card-label { color: #e0a44a; }
+  .decision { border-left-color: #4ec97e; background: #182a1f; }
+  .decision .card-label { color: #4ec97e; }
+  .apply { border-left-color: #b07cff; }
+  .apply .card-label { color: #b07cff; }
+  .banner { border-left-color: #6c8cff; text-align: center; }
+  .divider { text-align: center; color: #6c6c84; font-size: 13px; border: none; background: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>agent-<span>arena</span></h1>
+  <div class="controls">
+    <button id="startBtn">Başlat</button>
+    <button id="stopBtn">Durdur</button>
+  </div>
+  <div class="stats">
+    <span id="iteration">Görev: -</span>
+    <span id="cost">$0.0000</span>
+    <span id="status">bağlanıyor...</span>
+  </div>
+</header>
+<main id="feed"></main>
+<script>
+  const feed = document.getElementById("feed");
+  const statusEl = document.getElementById("status");
+  const iterEl = document.getElementById("iteration");
+  const costEl = document.getElementById("cost");
+  const startBtn = document.getElementById("startBtn");
+  const stopBtn = document.getElementById("stopBtn");
+
+  function card(cls, label, body) {
+    const el = document.createElement("div");
+    el.className = "card " + cls;
+    const h = document.createElement("div");
+    h.className = "card-label";
+    h.textContent = label;
+    el.appendChild(h);
+    if (body) {
+      const b = document.createElement("div");
+      b.className = "card-body";
+      b.textContent = body;
+      el.appendChild(b);
+    }
+    feed.appendChild(el);
+    el.scrollIntoView({ behavior: "smooth", block: "end" });
+  }
+
+  function num(v) { return Number(v || 0).toFixed(4); }
+
+  function setRunning(running) {
+    startBtn.disabled = running;
+    stopBtn.disabled = !running;
+  }
+
+  function render(ev) {
+    if (ev.type === "loop_start") {
+      feed.innerHTML = "";
+      card("banner", "Oturum başladı", "Charter: " + (ev.charter || ""));
+      statusEl.textContent = "çalışıyor";
+      setRunning(true);
+    } else if (ev.type === "iteration_start") {
+      card("divider", "Görev " + ev.iteration, "");
+      iterEl.textContent = "Görev: " + ev.iteration;
+    } else if (ev.type === "debate_message") {
+      const who = ev.role === "proposer" ? "Öneren" : "Eleştiren";
+      card(ev.role, who + " — tur " + ev.round, ev.text || "");
+    } else if (ev.type === "decision") {
+      card("decision", "Hakem kararı", ev.text || "");
+    } else if (ev.type === "apply_result") {
+      card("apply", "Uygulama: " + (ev.outcome || ""), ev.finalText || ev.reason || "");
+    } else if (ev.type === "loop_end") {
+      card("banner", "Oturum bitti",
+        "Durdurma: " + (ev.stopReason || "") + "   ·   " + (ev.iterations || 0)
+        + " görev   ·   $" + num(ev.totalCostUsd));
+      statusEl.textContent = "durdu";
+      costEl.textContent = "$" + num(ev.totalCostUsd);
+      setRunning(false);
+    }
+  }
+
+  startBtn.onclick = function () {
+    startBtn.disabled = true;
+    statusEl.textContent = "başlatılıyor...";
+    fetch("/start", { method: "POST" }).catch(function () {
+      statusEl.textContent = "başlatma hatası";
+      startBtn.disabled = false;
+    });
+  };
+
+  stopBtn.onclick = function () {
+    stopBtn.disabled = true;
+    statusEl.textContent = "durduruluyor (sıradaki tur bitince)...";
+    fetch("/stop", { method: "POST" }).catch(function () {
+      statusEl.textContent = "durdurma hatası";
+    });
+  };
+
+  fetch("/status")
+    .then(function (r) { return r.json(); })
+    .then(function (s) { setRunning(s.running === true); })
+    .catch(function () { setRunning(false); });
+
+  const es = new EventSource("/events");
+  es.onopen = function () {
+    if (statusEl.textContent === "bağlanıyor...") { statusEl.textContent = "hazır"; }
+  };
+  es.onmessage = function (e) {
+    try { render(JSON.parse(e.data)); } catch (err) { /* gecersiz satir, yoksay */ }
+  };
+  es.onerror = function () { statusEl.textContent = "bağlantı koptu"; };
+</script>
+</body>
+</html>

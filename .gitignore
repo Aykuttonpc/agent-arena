@@ -1,0 +1,15 @@
+node_modules/
+dist/
+logs/
+
+# Secret'lar - asla commit etme (bkz. PLAN.md Bolum 4)
+.env
+.env.local
+
+*.log
+.DS_Store
+
+# Calisma zamani volume icerikleri - placeholder disinda commit'lenmez
+sandbox/
+control/*
+!control/.gitkeep
