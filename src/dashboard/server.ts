@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createReadStream } from "node:fs";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,7 +43,22 @@ async function newestLog(logsDir: string): Promise<string | null> {
   return last === undefined ? null : join(logsDir, last);
 }
 
-// SSE: en yeni log dosyasini tail eder; yeni bir seans baslarsa otomatik ona gecer.
+// Dosyanin `start` byte offset'inden sonuna kadarki ham baytlarini okur. FS hatasi
+// yutulur: dosya, seans rotasyonu sirasinda kisa sure erisilemez olabilir.
+async function readFrom(path: string, start: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  try {
+    for await (const chunk of createReadStream(path, { start })) {
+      chunks.push(chunk as Buffer);
+    }
+  } catch {
+    return Buffer.alloc(0);
+  }
+  return Buffer.concat(chunks);
+}
+
+// SSE: en yeni log dosyasini artimli tail eder; her POLL_MS'de yalnizca dosyaya
+// eklenen yeni baytlari okur. Yeni bir seans baslarsa otomatik ona gecer.
 async function streamEvents(logsDir: string, res: ServerResponse): Promise<void> {
   res.writeHead(200, {
     "content-type": "text/event-stream",
@@ -55,20 +71,32 @@ async function streamEvents(logsDir: string, res: ServerResponse): Promise<void>
   });
 
   let current: string | null = null;
-  let sent = 0;
+  let offset = 0;
+  // Yarim satir veya yarim UTF-8 karakteri tasiyabildigi icin string degil Buffer:
+  // bir satir yalnizca tam (newline ile biten) oldugunda decode edilir.
+  let pending = Buffer.alloc(0);
   while (alive && !res.writableEnded) {
     const newest = await newestLog(logsDir);
     if (newest !== null && newest !== current) {
       current = newest;
-      sent = 0;
+      offset = 0;
+      pending = Buffer.alloc(0);
     }
     if (current !== null) {
-      const content = await readFile(current, "utf8").catch(() => "");
-      const lines = content.split(NL).filter((line) => line.length > 0);
-      for (const line of lines.slice(sent)) {
-        res.write("data: " + line + NL + NL);
+      const chunk = await readFrom(current, offset);
+      if (chunk.length > 0) {
+        offset += chunk.length;
+        pending = Buffer.concat([pending, chunk]);
+        let nl = pending.indexOf(NL);
+        while (nl !== -1) {
+          const line = pending.subarray(0, nl).toString("utf8");
+          pending = pending.subarray(nl + 1);
+          if (line.length > 0) {
+            res.write("data: " + line + NL + NL);
+          }
+          nl = pending.indexOf(NL);
+        }
       }
-      sent = lines.length;
     }
     await delay(POLL_MS);
   }
